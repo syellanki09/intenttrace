@@ -26,12 +26,12 @@ def deterministic_zip(destination, files):
             archive.writestr(info, data)
 
 
-def run_logged(command, repository, log, label):
+def run_logged(command, repository, log, label, *, env=None):
     print(f"Running {label}: " + " ".join(command), flush=True)
     log.write(f"\nRunning {label}: " + " ".join(command) + "\n")
     log.flush()
     process = subprocess.Popen(command, cwd=repository, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+                               stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env)
     try:
         for line in process.stdout:
             print(line, end="", flush=True)
@@ -106,7 +106,7 @@ def collect_suite(stale, contract, replay, events, missing, conflicting, destina
     return report
 
 
-def run_suite(repository, package_only=False, release_assets=None):
+def run_suite(repository, package_only=False, release_assets=None, *, env=None):
     repository = Path(repository).resolve()
 
     def git(*args):
@@ -126,17 +126,17 @@ def run_suite(repository, package_only=False, release_assets=None):
     try:
         if not package_only:
             with (destination / "build.log").open("w", encoding="utf-8") as log:
-                run_logged([str(gradle), "clean", "test", "--no-daemon"], repository, log, "Kotlin tests")
+                run_logged([str(gradle), "clean", "test", "--no-daemon"], repository, log, "Kotlin tests", env=env)
                 for task, scenario in [(":benchmarks:run", "stale-context"),
                                        (":benchmarks:runContractScenario", "contract-unit-drift"),
                                        (":benchmarks:runReplayScenario", "duplicate-replay"),
                                        (":benchmarks:runEventTimeScenario", "event-time-ordering"),
                                        (":benchmarks:runMissingContextScenario", "missing-context"),
                                        (":benchmarks:runConflictingValuesScenario", "conflicting-values")]:
-                    run_logged([str(gradle), task, "--no-daemon"], repository, log, scenario)
+                    run_logged([str(gradle), task, "--no-daemon"], repository, log, scenario, env=env)
                     verify_scenario(scenario, results / scenario / "results.jsonl")
                 run_logged([sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_*.py"],
-                           repository, log, "Python tests")
+                           repository, log, "Python tests", env=env)
         if git("rev-parse", "HEAD") != source or git("status", "--porcelain"):
             raise ValueError("Source changed during suite reproduction")
         report = collect_suite(results / "stale-context/results.jsonl", results / "contract-unit-drift/results.jsonl",

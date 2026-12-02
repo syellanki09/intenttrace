@@ -5,18 +5,57 @@ authorize a tag, release, archival deposit, or external outreach.
 
 ## Verified Implementation Baseline
 
-- Main implementation commit: `3ab594aafb3d6e0a5280cb6e24104e519c924ac2`
-  (detector library, [PR 33](https://github.com/syellanki09/intenttrace/pull/33)),
-  on top of `5a09a824e97d79b8b1bf13c96b7ae2abf4b1b075`
-  ([PR 31](https://github.com/syellanki09/intenttrace/pull/31)).
-- [Baseline CI](https://github.com/syellanki09/intenttrace/actions/runs/45051554399)
-  succeeded for `3ab594a`. The cold-cache reproduction last ran for `5a09a82`
-  ([run](https://github.com/syellanki09/intenttrace/actions/runs/44032733778));
-  rerun it for the final SHA.
+- Main implementation commit: `13a3f780e767c2312113979d655ff67ce5f7c4ac`
+  ([PR 37](https://github.com/syellanki09/intenttrace/pull/37)), including the
+  runtime detector, Kafka/Redis synthetic benchmark and all six fixed families.
+- [Baseline CI](https://github.com/syellanki09/intenttrace/actions/runs/45556622014)
+  and [cold-cache reproduction](https://github.com/syellanki09/intenttrace/actions/runs/45556622074)
+  succeeded for that exact source. Rerun both for the final reviewed SHA.
 - Baseline checks do not validate later metadata or documentation commits.
-- That baseline runs four families and 12 cases. The six-family, 19-case suite
-  and the 16-case agreement run arrived later with the missing-context and
-  conflicting-values scenarios, so validate those counts on the final source.
+- That baseline runs six families and 19 cases, with 16 separate detector-agreement
+  cases. The three contract cases have no runtime detector and are not scored.
+
+## Review Without Assigning Release Metadata
+
+From a clean checkout of the candidate-review tooling, with JDK 17 and Python 3.9+:
+
+```bash
+python3 tools/review_preview.py --proposed-version 0.1.0-preview.2 \
+  --output build/preview-review
+```
+
+This runs the complete suite and its independent verifiers, cross-checks detector
+agreement identities/statuses/scoring against that suite, stages both libraries in
+a new local Maven repository, checks their metadata and checksums, and builds/tests
+the standalone consumer against those exact coordinates. Signing credentials are
+removed from child processes. No signing, tag, upload or publication is performed.
+Findings are the detector's observations, not inferred from a violated invariant;
+the report retains misses, including same-version divergence. This cross-check
+does not independently replay the detector, establish production detection rates,
+or attribute host-recorded prevention to the detector.
+
+The new output directory contains:
+
+- `candidate-review.json`: source identity, actual build version, proposed version,
+  suite counts, observed agreement outcomes and the local consumer result.
+- `evidence/`: verified `suite.zip`, `manifest.json`, `suite-report.json`, `SHA256SUMS`.
+- `maven/` and `libraries-unsigned.zip`: fresh local artifacts with their actual
+  build version. The unsigned ZIP is not publishable to Central.
+- `detector-agreement.jsonl`, `review.log` and a root `SHA256SUMS` covering all files.
+
+The proposed version does not rename artifacts or change Gradle, citation or
+changelog metadata. Publication date remains null; signing, public resolution and
+CI approval remain unverified in the local report. Until coordinated metadata is
+approved, the actual build version can still be preview 1. This is preparation,
+not final release evidence. Choose a new output directory on each run; failures
+preserve diagnostics but never leave a completed review report.
+
+CI reuses an already verified suite from the exact checked-out source with
+`--suite build/release-assets/suite.zip`; the report labels this
+`reused-verified-evidence` rather than claiming to have rerun suite tests. Existing
+directories, dirty source and mixed-source evidence are refused. Inspect exact-SHA
+CI separately, and verify the output bytes with `sha256sum --check SHA256SUMS`
+(or `shasum -a 256 -c SHA256SUMS` on macOS) from the review directory.
 
 ## Settle Metadata Before Final Validation
 
@@ -93,7 +132,7 @@ shasum -a 256 -c SHA256SUMS
 - [ ] Offline suite verification succeeds after copying the attachments.
 - [ ] Source identity agrees across the manifest, suite report, raw evidence,
   final Git source, and selected CI execution.
-- [ ] Inspect ZIP member names, report schema 2, manifest schema 1, raw record
+- [ ] Inspect ZIP member names, report schema 3, manifest schema 2, raw record
   counts, and README instructions. Use the current verifier for indexed suites.
 - [ ] Keep the artifact checksum file with those attachments; do not substitute
   earlier feature-branch or baseline evidence after the final commit changes.

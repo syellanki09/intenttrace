@@ -95,6 +95,15 @@ class SuiteExecutionTest(unittest.TestCase):
                 collect.assert_not_called()
             self.assertEqual([], list(Path(directory).glob("build/suite/*/suite.zip")))
 
+    def test_logged_commands_use_the_explicit_child_environment(self):
+        process = Mock(stdout=io.StringIO("checked output\n"))
+        process.wait.return_value = 0
+        process.poll.return_value = 0
+        environment = {"PATH": "test-path", "JAVA_HOME": "test-jdk"}
+        with patch("run_suite.subprocess.Popen", return_value=process) as start, redirect_stdout(io.StringIO()):
+            run_logged(["gradle", "test"], Path.cwd(), io.StringIO(), "tests", env=environment)
+        self.assertEqual(environment, start.call_args.kwargs["env"])
+
     def test_cli_exits_nonzero_and_names_failed_scenario(self):
         stderr = io.StringIO()
         error = subprocess.CalledProcessError(1, "gradle", stderr="event-time-ordering failed")

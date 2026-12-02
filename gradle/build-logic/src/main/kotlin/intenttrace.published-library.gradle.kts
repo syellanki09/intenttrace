@@ -80,7 +80,9 @@ publishing {
     repositories {
         maven {
             name = "centralStaging"
-            url = uri(rootProject.layout.buildDirectory.dir("central-staging"))
+            url = uri(providers.gradleProperty("intenttraceStagingRepository").orElse(
+                rootProject.layout.buildDirectory.dir("central-staging").map { it.asFile.absolutePath }
+            ))
         }
     }
 }

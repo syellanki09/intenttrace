@@ -19,6 +19,14 @@ on:
       - tools/verify_conflicting_values_results.py
       - tools/prepare_release_assets.py
       - tools/test_prepare_release_assets.py
+      - tools/review_preview.py
+      - tools/test_review_preview.py
+      - tools/release_metadata.py
+      - tools/build_central_bundle.py
+      - gradle/build-logic/src/main/kotlin/intenttrace.published-library.gradle.kts
+      - build.gradle.kts
+      - CITATION.cff
+      - CHANGELOG.md
       - docs/scenario-suite.md
       - docs/reference-results.md
   push:
@@ -39,6 +47,14 @@ on:
       - tools/verify_conflicting_values_results.py
       - tools/prepare_release_assets.py
       - tools/test_prepare_release_assets.py
+      - tools/review_preview.py
+      - tools/test_review_preview.py
+      - tools/release_metadata.py
+      - tools/build_central_bundle.py
+      - gradle/build-logic/src/main/kotlin/intenttrace.published-library.gradle.kts
+      - build.gradle.kts
+      - CITATION.cff
+      - CHANGELOG.md
       - docs/scenario-suite.md
       - docs/reference-results.md
 
@@ -81,6 +97,15 @@ jobs:
         working-directory: build/release-assets
         run: sha256sum --check SHA256SUMS
 
+      - name: Review unsigned libraries and standalone consumer without restored caches
+        run: |
+          python3 tools/review_preview.py --proposed-version 0.1.0-preview.2 \
+            --suite build/release-assets/suite.zip --output build/preview-review
+
+      - name: Verify preview review checksums
+        working-directory: build/preview-review
+        run: sha256sum --check SHA256SUMS
+
       - name: Retain verified reproduction evidence
         uses: actions/upload-artifact@v4
         with:
@@ -90,6 +115,7 @@ jobs:
             build/suite/**/suite-report.json
             build/suite/**/manifest.json
             build/release-assets/*
+            build/preview-review/
             ${{ runner.temp }}/intenttrace-reproduction/source-commit.txt
           if-no-files-found: error
           retention-days: 30
@@ -102,6 +128,7 @@ jobs:
           path: |
             ${{ runner.temp }}/intenttrace-reproduction/
             build/suite/**/build.log
+            build/preview-review/review.log
             **/build/test-results/test/*.xml
           if-no-files-found: warn
           retention-days: 7
