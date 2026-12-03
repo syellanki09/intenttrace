@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- One-command unpublished-preview review combines the independently verified
+  19-case suite, detector-agreement cross-checks, fresh unsigned Maven staging and
+  standalone consumer tests. Its checksummed report distinguishes actual build
+  and proposed versions, retains observed misses, and leaves publication metadata,
+  signing and remote approval untouched. Ordinary and cold-cache CI retain the
+  review evidence; existing suite/scenario schemas and preview-1 assets are unchanged.
+
 - Executable missing-context and conflicting-values demonstrations, so every
   taxonomy class has at least one fixed synthetic scenario. Missing context
   compares a delivered value, a silent default after an empty read, and a
