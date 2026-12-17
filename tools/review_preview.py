@@ -33,8 +33,10 @@ def check_agreement(path, suite):
     expected = {(family, row.get("caseId", row.get("execution", "").lower())): row["status"]
                 for family, cases in suite["scenarios"].items()
                 for row in cases}
-    classes = {row.get("failureClassId", "stale-context")
-               for cases in suite["scenarios"].values() for row in cases}
+    # Legacy preview summaries omit the IDs already checked by their raw-evidence verifiers.
+    summary_classes = {"stale-context": "stale-context", "contract-unit-drift": "contract-incompatibility"}
+    classes = {row.get("failureClassId", summary_classes.get(family))
+               for family, cases in suite["scenarios"].items() for row in cases}
     records = [load_json(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     seen, outcomes = set(), Counter()
     for row in records:

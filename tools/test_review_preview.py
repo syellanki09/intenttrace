@@ -180,6 +180,19 @@ class PreviewReviewTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "all supported"):
             check_agreement(self.agreement_path, self.report)
 
+    def test_contract_findings_use_the_canonical_id_omitted_by_legacy_preview_summaries(self):
+        findings = [row for row in self.agreement
+                    if row["family"] == "contract-unit-drift" and row["groundTruthStatus"] == "VIOLATED"]
+        self.assertEqual(2, len(findings))
+        for row in findings:
+            row.update(detected=True, findingClassIds=["contract-incompatibility"], outcome="true-positive")
+        self.write_agreement()
+        self.assertEqual(2, check_agreement(self.agreement_path, self.report)["outcomes"]["true-positive"])
+        findings[0]["findingClassIds"] = ["contract-unit-drift"]
+        self.write_agreement()
+        with self.assertRaisesRegex(ValueError, "canonical findings"):
+            check_agreement(self.agreement_path, self.report)
+
     def test_agreement_rejects_changed_source_status_observations_and_scoring(self):
         for field, value in [("sourceCommitSha", "b" * 40), ("groundTruthStatus", "VIOLATED"),
                              ("detected", None), ("detected", True), ("outcome", "true-positive"),
