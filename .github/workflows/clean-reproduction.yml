@@ -21,6 +21,9 @@ on:
       - tools/test_prepare_release_assets.py
       - tools/review_preview.py
       - tools/test_review_preview.py
+      - detector/src/**
+      - detector-otel/src/**
+      - benchmarks/src/**
       - tools/release_metadata.py
       - tools/build_central_bundle.py
       - gradle/build-logic/src/main/kotlin/intenttrace.published-library.gradle.kts
@@ -49,6 +52,9 @@ on:
       - tools/test_prepare_release_assets.py
       - tools/review_preview.py
       - tools/test_review_preview.py
+      - detector/src/**
+      - detector-otel/src/**
+      - benchmarks/src/**
       - tools/release_metadata.py
       - tools/build_central_bundle.py
       - gradle/build-logic/src/main/kotlin/intenttrace.published-library.gradle.kts

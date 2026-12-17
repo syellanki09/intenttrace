@@ -1,7 +1,13 @@
 package example
 
 import io.intenttrace.detector.CollectingFindingSink
+import io.intenttrace.detector.ContractCompatibilityCheck
+import io.intenttrace.detector.ContractField
+import io.intenttrace.detector.ContractRead
+import io.intenttrace.detector.ContractSchema
+import io.intenttrace.detector.ContractWireType
 import io.intenttrace.detector.FailureClassId
+import io.intenttrace.detector.IntentTraceDetector
 import io.intenttrace.detector.otel.IntentTraceAttributes
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
@@ -46,5 +52,17 @@ class RecommendationServiceTest {
         service.onUpdate(ProfileUpdate("evt-1", Profile("user-7", 1, start, listOf("music")), "sha256:c3"))
         assertEquals(listOf("top picks in music"), service.recommend("request-2", "user-7", start.plusSeconds(5)))
         assertEquals(emptyList(), findings.findings())
+    }
+
+    @Test fun `contract checks are usable through the published artifacts without the harness`() {
+        val findings = CollectingFindingSink()
+        val detector = IntentTraceDetector(listOf(findings), contract = ContractCompatibilityCheck())
+        val producer = ContractSchema("session-duration", "1", mapOf(
+            "duration" to ContractField(ContractWireType.INT64, "milliseconds")))
+        val consumer = ContractSchema("session-duration", "1", mapOf(
+            "duration" to ContractField(ContractWireType.INT64, "seconds")))
+        detector.checkContract(ContractRead("request-contract", "session-1", producer, consumer))
+        assertEquals(listOf(FailureClassId.CONTRACT_INCOMPATIBILITY), findings.findings().map { it.failureClass })
+        assertEquals("unit-mismatch", findings.findings().single().evidence["reason"])
     }
 }

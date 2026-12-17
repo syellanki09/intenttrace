@@ -56,3 +56,14 @@ The Python verifier parses the raw wire strings independently of Kotlin, recompu
 Git source identity and working-tree dirtiness are captured automatically. Source archives can pass `--source-commit FULL_SHA`, which is explicitly marked caller-supplied. Repeated execution on the same source/runtime produces equivalent records; runtime and source metadata differ across environments. CI verifies and retains raw contract JSONL as a separate artifact for 30 days.
 
 The stale-context JSONL/bundle tools remain scoped to stale context; contract evidence is not fed through those tools. Matching one reference input does not prove general schema or semantic compatibility, and missing observations are not treated as successful comparisons.
+
+## Separate Runtime Observations
+
+The [runtime contract check](detector.md#contract-declarations) compares host-supplied
+producer and consumer field declarations without receiving the reference outcome,
+logical duration or harness status. The detector-agreement command includes the
+three fixed 2,000-millisecond cases, while these provenance records retain null
+detection observations. A declared unit mismatch can be reported even when an
+individual input such as zero produces equal outputs; agreement labels that a
+false positive relative to the input-specific outcome invariant. Neither check
+proves compatibility for arbitrary schemas or values.

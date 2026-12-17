@@ -32,7 +32,7 @@ python3 tools/verify_suite.py build/final-preview-review/evidence/suite.zip
 ```
 
 - Confirm the full recorded source SHA matches the final candidate and `sourceDirty` is false.
-- Confirm six suite families and 19 cases, suite report 3 and manifest schema 2. Inspect all 16 separate detector-agreement observations, including the known same-version-divergence miss; do not infer detection from ground truth.
+- Confirm six suite families and 19 cases, suite report 3 and manifest schema 2. Inspect all 19 separate detector-agreement observations, including the known same-version-divergence miss; do not infer detection from ground truth.
 - Confirm the proposed and actual build versions match before calling artifacts final release evidence. The unsigned review does not verify signatures, Central resolution, remote CI or publication approval.
 - Confirm the control uses the latest eligible context and satisfies freshness, while injection uses the older context and violates freshness. Detection remains null in both paths.
 - Confirm the bundled replay config reproduces the intended inputs, including custom configuration if used. Save a second output separately when comparing runs; the default runner replaces its output file.
@@ -49,7 +49,7 @@ python3 tools/verify_suite.py build/final-preview-review/evidence/suite.zip
 ## Acceptance Boundary
 
 The current candidate demonstrates six fixed synthetic experiment families, with
-19 independently verified harness cases and a separate 16-case detector-agreement
+19 independently verified harness cases and a separate 19-case detector-agreement
 run. It does not establish production prevalence, business impact, production
 detection rates or external adoption. Require an independent human reproduction
 before describing it as independently reproduced. The published preview-1 tag

@@ -18,8 +18,9 @@ The core module depends only on the Kotlin standard library.
 | `FreshnessCheck` with `maxAge` | `checkDecision` | `stale-context` when no oracle verdict is available and the read is older than `maxAge` | Suspected |
 | `ReplayGuard` | `onDelivery` for every delivery, with a payload fingerprint | `duplicate-replay` for a repeated identity and payload; `conflicting-values` for a repeated identity with a different payload. Returns whether to apply | Confirmed |
 | `EventTimeMonitor` | `onArrival`, `onApplied`, and decisions through `checkDecision` | `stale-context` when an older event replaced newer state; `delayed-events` when an event that occurred before a recorded decision arrived after it | Confirmed |
+| `ContractCompatibilityCheck` | `checkContract` with producer and consumer declarations | `contract-incompatibility` for different contract identities, missing required fields, scalar type or unit disagreements | Confirmed, assuming accurate declarations |
 
-Contract incompatibility has no runtime check yet.
+The contract check does not parse payloads or decide compatibility from version labels.
 
 ## Integration example
 
@@ -28,7 +29,8 @@ val detector = IntentTraceDetector(
     sinks = listOf(OpenTelemetryFindingSink(openTelemetry)),
     freshness = FreshnessCheck(oracle = { key, at -> primary.latestVersion(key, at) }),
     replay = ReplayGuard(retention = Duration.ofHours(1)),
-    eventTime = EventTimeMonitor()
+    eventTime = EventTimeMonitor(),
+    contract = ContractCompatibilityCheck()
 )
 
 // In the decision path, after reading context from a cache or replica:
@@ -51,6 +53,44 @@ if (delivery.shouldApply) {
 `ExampleIntegrationTest` in `detector-otel` keeps the first part of this example
 compiling and checks that a stale read appears on the request span.
 
+## Contract Declarations
+
+A host can compare producer wire meaning with the consumer's interpretation before
+normalizing the value. The declarations come from the host's registry or SDK
+configuration, not from harness ground truth or a reference outcome:
+
+```kotlin
+val producer = ContractSchema("session-duration", "1", mapOf(
+    "duration" to ContractField(ContractWireType.INT64, "milliseconds")
+))
+val consumer = ContractSchema("session-duration", "1", mapOf(
+    "duration" to ContractField(ContractWireType.INT64, "seconds")
+))
+detector.checkContract(ContractRead(requestId, sessionId, producer, consumer))
+```
+
+This reports `contract-incompatibility` with the field, both versions, types and
+units. The same-version mismatch is deliberate: a shared version label does not
+make different interpretations compatible. Different version labels are allowed
+when declarations agree. Extra producer fields are compatible; every field listed
+by the consumer is required for this observation, so omit unused or optional
+fields. Declarations defensively snapshot their field maps.
+
+Supported scalar kinds are `INT64`, `FLOAT64`, `STRING` and `BOOLEAN`. Unit IDs are
+explicit and case-sensitive; null means unitless, not an unknown unit. The check
+does not infer units from a numeric payload, perform conversions, negotiate schemas,
+or validate nested structures, numeric ranges, encodings or business semantics.
+Both incorrect declarations can agree and hide a real problem. No finding is not
+proof of universal compatibility. A contract-only detector is supported by setting
+`contract = ContractCompatibilityCheck()` without enabling other checks.
+Declaration disagreement and input-specific outcome divergence are different
+conditions: zero can produce matching outputs despite mismatched units. Such a
+finding is a false positive against the harness's per-input outcome comparison,
+not evidence that the harness should change its ground truth.
+
+The integration tests check the finding on an OpenTelemetry span, and the separate
+consumer build tests the API through staged Maven artifacts without harness dependencies.
+
 ## OpenTelemetry output
 
 - Metric `intenttrace.findings` (counter, unit `{finding}`) with only
@@ -68,8 +108,8 @@ version 1) for systems without OpenTelemetry.
 ## Agreement with ground truth
 
 `./gradlew :benchmarks:runDetectorAgreement --no-daemon` runs the detector over
-the stale-context, duplicate-replay, event-time, missing-context and
-conflicting-values fixtures, giving it
+the stale-context, duplicate-replay, event-time, missing-context,
+conflicting-values and contract-unit-drift fixtures, giving it
 only what a host would see, and writes one record per case to
 `benchmarks/build/results/detector-agreement/results.jsonl`.
 
@@ -91,10 +131,16 @@ only what a host would see, and writes one record per case to
 | conflicting-values | last-arrival-wins | VIOLATED | conflicting-values | true positive |
 | conflicting-values | recorded-resolution | SATISFIED | none | true negative |
 | conflicting-values | same-version-divergence | VIOLATED | none | false negative |
+| contract-unit-drift | compatible-upgrade | SATISFIED | none | true negative |
+| contract-unit-drift | unit-drift | VIOLATED | contract-incompatibility | true positive |
+| contract-unit-drift | same-version-drift | VIOLATED | contract-incompatibility | true positive |
 
-These are 16 fixed synthetic cases. They show the checks behave as designed;
-they do not measure precision, recall, or overhead on real workloads. The
-contract unit-drift cases are not scored because no contract check exists.
+These are 19 fixed synthetic cases. They show the checks behave as designed;
+they do not measure precision, recall, or overhead on real workloads. The three
+contract observations are appended to the original 16, whose records and order
+are preserved. Agreement JSONL schema 1 is unchanged. The preview-review command
+requires all 19 current observations; historical 16-case reviews retain their
+recorded source and should not be relabeled as current evidence.
 
 Two outcomes need a note. In `recorded-degradation` the host already recorded
 that it fell back to a default, but the detector cannot see that record, so it
@@ -117,7 +163,9 @@ unchanged, and agreement is reported separately.
 - Freshness detection is only as good as the oracle. An oracle that lags the
   truth produces false negatives; an oracle that reads uncommitted data can
   produce disagreement findings.
-- Versions must be positive and increase with every commit.
+- Contract detection is only as good as host-supplied declarations. It checks a
+  narrow scalar declaration model, not general schema evolution or payload correctness.
+- Freshness context versions must be positive and increase with every commit.
 - `ReplayGuard` records an identity when it returns `APPLY`. A host that fails
   to apply that delivery must pass its result to `onApplicationFailed`, or the
   retry is skipped as a duplicate. The result names that one attempt, so a late

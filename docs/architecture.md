@@ -75,6 +75,14 @@ findings into OpenTelemetry metrics and span events. The benchmarks module
 compares detector findings with harness ground truth without changing existing
 scenario records.
 
+`ContractCompatibilityCheck` compares immutable host-supplied producer and
+consumer declarations: contract identity, required scalar fields, types and
+units. Its `checkContract` entry point publishes through the same sinks and
+failure counters. The core remains independent of evaluation and provenance;
+version labels alone are not a verdict, and reference outcomes are never supplied
+to the check. The agreement runner appends the existing three contract fixtures
+to the original 16 observations while preserving harness detection nulls.
+
 ### `benchmarks/`
 `StaleContextScenario` runs fixed control and injected paths and returns provenance records. The application entry point captures runtime and source metadata, writes two JSONL records, and prints evaluation summaries. Run `./gradlew :benchmarks:run --no-daemon` from the checkout; see the README for output paths and arguments. Tagged reference bundles remain planned.
 

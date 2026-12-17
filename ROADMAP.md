@@ -82,7 +82,9 @@ OpenTelemetry publishing, with agreement against fixture ground truth.
   workloads remain open)
 - A decision-recording call separate from the oracle check, so freshness checks
   can run off the decision path without losing late-arrival detection
-- Contract-compatibility runtime checks
+- Contract-compatibility runtime checks (implemented for host-declared contract
+  identities, required scalar fields, types and units; nested schemas, numeric
+  ranges and payload validation remain planned)
 - Durable or distributed replay and event-time tracking
 
 ## Release policy

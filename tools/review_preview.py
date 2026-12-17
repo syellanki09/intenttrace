@@ -31,7 +31,7 @@ def check_agreement(path, suite):
     if path.stat().st_size > 16 * 1024 * 1024:
         raise ValueError("Detector agreement exceeds the 16 MiB review limit")
     expected = {(family, row.get("caseId", row.get("execution", "").lower())): row["status"]
-                for family, cases in suite["scenarios"].items() if family != "contract-unit-drift"
+                for family, cases in suite["scenarios"].items()
                 for row in cases}
     classes = {row.get("failureClassId", "stale-context")
                for cases in suite["scenarios"].values() for row in cases}

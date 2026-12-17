@@ -29,7 +29,8 @@ class IntentTraceDetector(
     private val freshness: FreshnessCheck? = null,
     private val replay: ReplayGuard? = null,
     private val eventTime: EventTimeMonitor? = null,
-    private val clock: Clock = Clock.systemUTC()
+    private val clock: Clock = Clock.systemUTC(),
+    private val contract: ContractCompatibilityCheck? = null
 ) {
     private val counts = EnumMap<FailureClassId, AtomicLong>(FailureClassId::class.java).apply {
         FailureClassId.entries.forEach { put(it, AtomicLong()) }
@@ -38,7 +39,9 @@ class IntentTraceDetector(
     private val failedChecks = AtomicLong()
 
     init {
-        require(freshness != null || replay != null || eventTime != null) { "Configure at least one check" }
+        require(freshness != null || replay != null || eventTime != null || contract != null) {
+            "Configure at least one check"
+        }
     }
 
     /**
@@ -48,6 +51,12 @@ class IntentTraceDetector(
     fun checkDecision(read: ContextRead, reflectedOccurredAt: Instant? = null): List<Finding> {
         guarded(Unit) { eventTime?.onDecision(read.contextKey, read.decisionId, read.decidedAt, reflectedOccurredAt) }
         return publish(guarded(emptyList()) { freshness?.check(read, clock.instant()).orEmpty() })
+    }
+
+    /** Checks host-supplied producer/consumer declarations without consulting benchmark ground truth. */
+    fun checkContract(read: ContractRead): List<Finding> {
+        val check = checkNotNull(contract) { "Contract compatibility detection is not configured" }
+        return publish(guarded(emptyList()) { check.check(read, clock.instant()) })
     }
 
     /** Records an event delivery; follow [DeliveryResult.shouldApply] for idempotent processing. */
