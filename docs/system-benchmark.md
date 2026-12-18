@@ -4,7 +4,7 @@
 runtime detector behaves, and what it costs, under a controlled workload with known faults. It is
 not production validation, and its numbers do not predict overhead or accuracy in any real system.
 
-The [agreement run](detector.md#agreement-with-ground-truth) checks the detector on 16 fixed
+The [agreement run](detector.md#agreement-with-ground-truth) checks the detector on 19 fixed
 cases. This benchmark puts the same detector in a running data path, with a real broker and a real
 store, and asks two questions:
 
@@ -12,6 +12,9 @@ store, and asks two questions:
    host service?
 2. **Detection.** Against ground truth derived independently from the host's own logs, how many
    failures does it find, and how many findings are wrong?
+
+This workload does not exercise contract declarations; the separate agreement run covers those
+fixed cases. Existing system-benchmark results are not measurements of contract-check overhead.
 
 ## What runs
 

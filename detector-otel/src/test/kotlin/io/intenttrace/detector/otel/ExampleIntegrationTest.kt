@@ -1,6 +1,11 @@
 package io.intenttrace.detector.otel
 
 import io.intenttrace.detector.ContextRead
+import io.intenttrace.detector.ContractCompatibilityCheck
+import io.intenttrace.detector.ContractField
+import io.intenttrace.detector.ContractRead
+import io.intenttrace.detector.ContractSchema
+import io.intenttrace.detector.ContractWireType
 import io.intenttrace.detector.EventTimeMonitor
 import io.intenttrace.detector.FreshnessCheck
 import io.intenttrace.detector.IntentTraceDetector
@@ -37,7 +42,8 @@ class ExampleIntegrationTest {
             sinks = listOf(OpenTelemetryFindingSink(openTelemetry)),
             freshness = FreshnessCheck(oracle = { key, at -> primary.latestVersion(key, at) }),
             replay = ReplayGuard(retention = Duration.ofHours(1)),
-            eventTime = EventTimeMonitor()
+            eventTime = EventTimeMonitor(),
+            contract = ContractCompatibilityCheck()
         )
 
         // In the decision path, after reading context from a cache or replica:
@@ -54,5 +60,31 @@ class ExampleIntegrationTest {
         assertEquals("1", event.attributes.get(io.opentelemetry.api.common.AttributeKey.stringKey(
             "intenttrace.evidence.versionLag")))
         openTelemetry.close()
+    }
+
+    @Test fun `contract unit disagreement reaches the request span through the existing adapter`() {
+        val spans = InMemorySpanExporter.create()
+        val openTelemetry = OpenTelemetrySdk.builder()
+            .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build())
+            .build()
+        try {
+            val producer = ContractSchema("session-duration", "1", mapOf(
+                "duration" to ContractField(ContractWireType.INT64, "milliseconds")))
+            val consumer = ContractSchema("session-duration", "1", mapOf(
+                "duration" to ContractField(ContractWireType.INT64, "seconds")))
+            val detector = IntentTraceDetector(listOf(OpenTelemetryFindingSink(openTelemetry)),
+                contract = ContractCompatibilityCheck())
+            val span = openTelemetry.getTracer("contracts").spanBuilder("consume").startSpan()
+            span.makeCurrent().use { detector.checkContract(ContractRead("request-1", "session-1", producer, consumer)) }
+            span.end()
+            val event = spans.finishedSpanItems.single().events.single()
+            assertEquals("contract-incompatibility", event.attributes.get(IntentTraceAttributes.FAILURE_CLASS))
+            assertEquals("milliseconds", event.attributes.get(io.opentelemetry.api.common.AttributeKey.stringKey(
+                "intenttrace.evidence.producerUnit")))
+            assertEquals("seconds", event.attributes.get(io.opentelemetry.api.common.AttributeKey.stringKey(
+                "intenttrace.evidence.consumerUnit")))
+        } finally {
+            openTelemetry.close()
+        }
     }
 }

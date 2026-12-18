@@ -51,9 +51,9 @@ The six classes are defined in the [failure taxonomy](docs/failure-taxonomy.md).
 | `delayed-events` | Context arrives after the decision that needed it | [Event-time ordering](docs/event-time-ordering.md) | `EventTimeMonitor` | Yes |
 | `duplicate-replay` | The same event is applied more than once | [Duplicate replay](docs/duplicate-replay.md) | `ReplayGuard` | Yes |
 | `conflicting-values` | Sources disagree and the conflict is resolved silently | [Conflicting values](docs/conflicting-values.md) | `ReplayGuard`, `FreshnessCheck` | Yes, version disagreements only |
-| `contract-incompatibility` | Producer and consumer disagree on shape or meaning | [Contract unit drift](docs/contract-compatibility.md) | Not yet | No |
+| `contract-incompatibility` | Producer and consumer disagree on shape or meaning | [Contract unit drift](docs/contract-compatibility.md) | `ContractCompatibilityCheck` for declared scalar fields and units | Yes |
 
-The agreement run covers 16 fixed synthetic cases, true negatives included, listed in the [detector guide](docs/detector.md). It records one known miss: two sources that disagree on a value under the same version, which a version comparison cannot see. The [system benchmark](docs/system-benchmark.md) then runs the detector in a Kafka and Redis data path under a seeded synthetic workload with injected faults, and scores its findings against ground truth derived independently from the host's logs. Both are synthetic; neither measures production precision or recall.
+The agreement run covers 19 fixed synthetic cases, true negatives included, listed in the [detector guide](docs/detector.md). It records one known miss: two sources that disagree on a value under the same version, which a version comparison cannot see. Contract checks compare host-supplied field declarations, not arbitrary payload semantics. The [system benchmark](docs/system-benchmark.md) then runs the detector in a Kafka and Redis data path under a seeded synthetic workload with injected faults, and scores its findings against ground truth derived independently from the host's logs. Both are synthetic; neither measures production precision or recall.
 
 ## Quick start
 
@@ -130,7 +130,7 @@ See the [architecture notes](docs/architecture.md) for each component and the [r
 
 ## Status
 
-Experimental preview under active development. Six experiment families with 19 cases, one fixed synthetic scenario for each taxonomy class, and the runtime detector are implemented and verified in CI. A runtime contract check is not yet implemented. No external adoption or third-party use is claimed.
+Experimental preview under active development. Six experiment families with 19 cases, one fixed synthetic scenario for each taxonomy class, and the runtime detector are implemented and verified in CI. The contract check covers declared contract identities, required scalar fields, types and units; it is not a general schema or payload validator. No external adoption or third-party use is claimed.
 
 ## Releases and citation
 

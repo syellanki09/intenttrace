@@ -13,7 +13,9 @@ authorize a tag, release, archival deposit, or external outreach.
   succeeded for that exact source. Rerun both for the final reviewed SHA.
 - Baseline checks do not validate later metadata or documentation commits.
 - That baseline runs six families and 19 cases, with 16 separate detector-agreement
-  cases. The three contract cases have no runtime detector and are not scored.
+  cases. It predates the runtime contract check; newer source appends the three
+  contract observations for 19 total. Validate the counts at the selected source,
+  and do not relabel historical 16-case evidence.
 
 ## Review Without Assigning Release Metadata
 

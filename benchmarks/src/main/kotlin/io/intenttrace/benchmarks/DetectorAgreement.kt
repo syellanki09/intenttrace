@@ -2,6 +2,11 @@ package io.intenttrace.benchmarks
 
 import io.intenttrace.detector.CollectingFindingSink
 import io.intenttrace.detector.ContextRead
+import io.intenttrace.detector.ContractCompatibilityCheck
+import io.intenttrace.detector.ContractField
+import io.intenttrace.detector.ContractRead
+import io.intenttrace.detector.ContractSchema
+import io.intenttrace.detector.ContractWireType
 import io.intenttrace.detector.EventTimeMonitor
 import io.intenttrace.detector.FreshnessCheck
 import io.intenttrace.detector.IntentTraceDetector
@@ -9,12 +14,14 @@ import io.intenttrace.detector.ReplayGuard
 import io.intenttrace.detector.VersionStamp
 import io.intenttrace.evaluation.InvariantStatus
 import io.intenttrace.provenance.ConflictingValuesProvenanceRecord
+import io.intenttrace.provenance.ContractProvenanceRecord
 import io.intenttrace.provenance.EventTimeProvenanceRecord
 import io.intenttrace.provenance.MissingContextProvenanceRecord
 import io.intenttrace.provenance.ProvenanceRecord
 import io.intenttrace.provenance.ReplayProvenanceRecord
 import io.intenttrace.provenance.ReproductionMetadata
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
@@ -52,9 +59,9 @@ private val fixedClock: Clock = Clock.fixed(Instant.parse("2026-01-01T00:10:00Z"
 
 /**
  * Runs the detector over the stale-context, duplicate-replay, event-time,
- * missing-context and conflicting-values fixtures. Contract unit drift is not
- * covered: the detector has no contract check yet, so those cases are left out
- * rather than scored.
+ * missing-context and conflicting-values fixtures, plus contract unit drift
+ * when supplied. Contract findings use host-visible declarations, not reference
+ * outcomes or the harness's invariant status.
  */
 fun detectorAgreementRecords(
     stale: List<ProvenanceRecord>,
@@ -62,7 +69,8 @@ fun detectorAgreementRecords(
     eventTime: List<EventTimeProvenanceRecord>,
     missing: List<MissingContextProvenanceRecord>,
     conflicting: List<ConflictingValuesProvenanceRecord>,
-    sourceCommitSha: String
+    sourceCommitSha: String,
+    contracts: List<ContractProvenanceRecord> = emptyList()
 ): List<DetectorAgreementRecord> {
     fun record(family: String, caseId: String, status: InvariantStatus, classes: List<String>, prevented: Boolean) =
         DetectorAgreementRecord(sourceCommitSha = sourceCommitSha, family = family, caseId = caseId,
@@ -141,7 +149,19 @@ fun detectorAgreementRecords(
         record("conflicting-values", provenance.caseId, provenance.status, sink.findings().map { it.failureClassId },
             prevented = provenance.resolution != null)
     }
-    return staleRecords + replayRecords + eventTimeRecords + missingRecords + conflictingRecords
+    val contractResults = contracts.map { provenance ->
+        val sink = CollectingFindingSink()
+        val wire = Json.decodeFromString<DurationWirePayload>(provenance.wirePayload)
+        val producer = ContractSchema("session-duration", wire.contractVersion.toString(), mapOf(
+            "duration" to ContractField(ContractWireType.INT64, provenance.producerUnit.name.lowercase())))
+        val consumer = ContractSchema("session-duration", provenance.observed.contractVersion.toString(), mapOf(
+            "duration" to ContractField(ContractWireType.INT64, provenance.consumerUnit.name.lowercase())))
+        val detector = IntentTraceDetector(listOf(sink), clock = fixedClock, contract = ContractCompatibilityCheck())
+        detector.checkContract(ContractRead("${provenance.caseId}-decision", wire.inputId, producer, consumer))
+        record("contract-unit-drift", provenance.caseId, provenance.status,
+            sink.findings().map { it.failureClassId }, prevented = false)
+    }
+    return staleRecords + replayRecords + eventTimeRecords + missingRecords + conflictingRecords + contractResults
 }
 
 object DetectorAgreementMain {
@@ -168,7 +188,7 @@ object DetectorAgreementMain {
         val records = detectorAgreementRecords(StaleContextScenario().run(metadata("stale-context")),
             replayRecords(metadata("duplicate-replay")), eventTimeRecords(metadata("event-time-ordering")),
             missingContextRecords(metadata("missing-context")), conflictingValuesRecords(metadata("conflicting-values")),
-            commit)
+            commit, contractRecords(metadata("contract-unit-drift")))
         val output = Path.of(options["--output"] ?: "benchmarks/build/results/detector-agreement/results.jsonl")
             .toAbsolutePath().normalize()
         Files.createDirectories(output.parent)

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Runtime `ContractCompatibilityCheck` and `checkContract` integration report
+  declared contract identity, required scalar field, type and unit mismatches.
+  Matching version labels cannot hide unit drift, and different labels alone do
+  not imply incompatibility. Immutable declarations, facade/sink isolation,
+  OpenTelemetry and staged-consumer tests cover the public API. Detector agreement
+  appends the existing three contract cases for 19 observations, retaining the
+  known same-version value-divergence miss. The 19-case harness, detection nulls,
+  released artifacts and result schemas remain unchanged.
+
 - One-command unpublished-preview review combines the independently verified
   19-case suite, detector-agreement cross-checks, fresh unsigned Maven staging and
   standalone consumer tests. Its checksummed report distinguishes actual build
@@ -17,7 +26,7 @@
   prefer-primary rule. Each has its own invariant, provenance schema, Python
   verifier, CI job and guide. The suite now runs six families and 19 cases,
   with suite report 3 and manifest schema 2; earlier suites remain verifiable.
-  The detector-agreement run covers 16 cases and records one known false
+  At that milestone, detector agreement expanded to 16 cases with one known false
   negative, a divergent value under the same version.
 
 - Kafka and Redis backed synthetic system benchmark (`system-benchmark` module,
@@ -43,7 +52,7 @@
   regression and late-arrival detection. A `detector-otel` module publishes
   findings as a bounded-cardinality OpenTelemetry counter and span events, and
   a JSONL sink writes deterministic records. A detector-agreement runner
-  compares findings with harness ground truth on 16 covered fixture cases;
+  compares findings with harness ground truth on the covered fixture cases;
   existing scenario schemas and `detected = null` values are unchanged.
 
 - Verified release-attachment preparation from an explicitly selected source,

@@ -34,8 +34,6 @@ class PreviewReviewTest(unittest.TestCase):
         self.report = self.fixture.collect()
         self.agreement = []
         for family, cases in self.report["scenarios"].items():
-            if family == "contract-unit-drift":
-                continue
             for row in cases:
                 self.agreement.append(dict(schemaVersion=1, sourceCommitSha="a" * 40, family=family,
                                            caseId=row.get("caseId", row.get("execution", "").lower()),
@@ -85,7 +83,7 @@ class PreviewReviewTest(unittest.TestCase):
         self.assertEqual("a" * 40, result["sourceCommitSha"])
         self.assertEqual("reused-verified-evidence", result["suiteExecution"])
         self.assertEqual(19, result["suite"]["recordCount"])
-        self.assertEqual(16, result["detectorAgreement"]["recordCount"])
+        self.assertEqual(19, result["detectorAgreement"]["recordCount"])
         self.assertGreater(result["detectorAgreement"]["outcomes"]["false-negative"], 0)
         self.assertEqual("0.1.0-preview.2", result["proposedVersion"])
         self.assertEqual(self.version, result["buildVersion"])
@@ -157,7 +155,7 @@ class PreviewReviewTest(unittest.TestCase):
     def test_agreement_keeps_actual_misses_separate_from_ground_truth(self):
         self.write_agreement()
         summary = check_agreement(self.agreement_path, self.report)
-        self.assertEqual(16, summary["recordCount"])
+        self.assertEqual(19, summary["recordCount"])
         self.assertGreater(summary["outcomes"]["false-negative"], 0)
         self.assertTrue(all(row["detected"] is None for cases in self.report["scenarios"].values() for row in cases))
 
@@ -170,6 +168,30 @@ class PreviewReviewTest(unittest.TestCase):
         self.assertEqual(1, summary["outcomes"]["false-positive"])
         self.assertEqual(1, summary["outcomes"]["detected-and-prevented"])
         self.assertIn("not detector causality", summary["scope"])
+
+    def test_current_review_requires_contract_observations_without_inventing_detection(self):
+        contracts = [row for row in self.agreement if row["family"] == "contract-unit-drift"]
+        self.assertEqual(3, len(contracts))
+        self.assertTrue(all(row["detected"] is False for row in contracts))
+        self.write_agreement()
+        self.assertGreater(check_agreement(self.agreement_path, self.report)["outcomes"]["false-negative"], 0)
+        self.agreement = [row for row in self.agreement if row["family"] != "contract-unit-drift"]
+        self.write_agreement()
+        with self.assertRaisesRegex(ValueError, "all supported"):
+            check_agreement(self.agreement_path, self.report)
+
+    def test_contract_findings_use_the_canonical_id_omitted_by_legacy_preview_summaries(self):
+        findings = [row for row in self.agreement
+                    if row["family"] == "contract-unit-drift" and row["groundTruthStatus"] == "VIOLATED"]
+        self.assertEqual(2, len(findings))
+        for row in findings:
+            row.update(detected=True, findingClassIds=["contract-incompatibility"], outcome="true-positive")
+        self.write_agreement()
+        self.assertEqual(2, check_agreement(self.agreement_path, self.report)["outcomes"]["true-positive"])
+        findings[0]["findingClassIds"] = ["contract-unit-drift"]
+        self.write_agreement()
+        with self.assertRaisesRegex(ValueError, "canonical findings"):
+            check_agreement(self.agreement_path, self.report)
 
     def test_agreement_rejects_changed_source_status_observations_and_scoring(self):
         for field, value in [("sourceCommitSha", "b" * 40), ("groundTruthStatus", "VIOLATED"),
