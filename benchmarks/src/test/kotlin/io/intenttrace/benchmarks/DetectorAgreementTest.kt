@@ -34,8 +34,8 @@ class DetectorAgreementTest {
             listOf("conflicting-values", "control", "SATISFIED", "", "true-negative"),
             listOf("conflicting-values", "last-arrival-wins", "VIOLATED", "conflicting-values", "true-positive"),
             listOf("conflicting-values", "recorded-resolution", "SATISFIED", "", "true-negative"),
-            // Known limit: the oracle compares versions, so a divergent value under the same version is missed.
-            listOf("conflicting-values", "same-version-divergence", "VIOLATED", "", "false-negative"),
+            // The freshness oracle sees matching versions; the source check sees two values under version 7.
+            listOf("conflicting-values", "same-version-divergence", "VIOLATED", "conflicting-values", "true-positive"),
             listOf("contract-unit-drift", "compatible-upgrade", "SATISFIED", "", "true-negative"),
             listOf("contract-unit-drift", "unit-drift", "VIOLATED", "contract-incompatibility", "true-positive"),
             listOf("contract-unit-drift", "same-version-drift", "VIOLATED", "contract-incompatibility", "true-positive")

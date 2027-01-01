@@ -66,10 +66,14 @@ The [agreement run](detector.md#agreement-with-ground-truth) gives
 `FreshnessCheck` the primary store as its oracle and reports the version the
 decision used. It reports nothing for `control` and `recorded-resolution`, and a
 suspected `conflicting-values` finding for `last-arrival-wins`, where the
-decision used version 8 although the primary's latest is 7. It misses
-`same-version-divergence`: the read and the oracle agree on version 7, and the
-check compares versions, not values. The run records that case as a false
-negative. `ReplayGuard` reports conflicting payloads under one event identity,
+decision used version 8 although the primary's latest is 7. In
+`same-version-divergence` the read and the oracle agree on version 7, so
+`FreshnessCheck` reports nothing; the run also gives `SourceAgreementCheck`
+each source's version and a fingerprint of its value, and that check reports a
+confirmed `conflicting-values` finding because version 7 carries two values.
+The case is a true positive. The source check stays quiet in the other three
+cases: the control's sources agree, and the newer cache value sits under a
+different version. `ReplayGuard` reports conflicting payloads under one event identity,
 but it is not driven here, because the agreeing control would read as a
 duplicate delivery.
 

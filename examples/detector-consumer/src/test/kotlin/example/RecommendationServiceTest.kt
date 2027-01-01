@@ -8,6 +8,9 @@ import io.intenttrace.detector.ContractSchema
 import io.intenttrace.detector.ContractWireType
 import io.intenttrace.detector.FailureClassId
 import io.intenttrace.detector.IntentTraceDetector
+import io.intenttrace.detector.SourceAgreementCheck
+import io.intenttrace.detector.SourceRead
+import io.intenttrace.detector.SourceValue
 import io.intenttrace.detector.otel.IntentTraceAttributes
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
@@ -64,5 +67,14 @@ class RecommendationServiceTest {
         detector.checkContract(ContractRead("request-contract", "session-1", producer, consumer))
         assertEquals(listOf(FailureClassId.CONTRACT_INCOMPATIBILITY), findings.findings().map { it.failureClass })
         assertEquals("unit-mismatch", findings.findings().single().evidence["reason"])
+    }
+
+    @Test fun `source agreement checks are usable through the published artifacts without the harness`() {
+        val findings = CollectingFindingSink()
+        val detector = IntentTraceDetector(listOf(findings), sources = SourceAgreementCheck())
+        detector.checkSources(SourceRead("request-sources", "account-17", start, listOf(
+            SourceValue("primary", 7, "sha256:500"), SourceValue("cache", 7, "sha256:750"))))
+        assertEquals(listOf(FailureClassId.CONFLICTING_VALUES), findings.findings().map { it.failureClass })
+        assertEquals("cache,primary", findings.findings().single().evidence["sources"])
     }
 }

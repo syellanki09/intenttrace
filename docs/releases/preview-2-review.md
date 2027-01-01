@@ -32,7 +32,7 @@ a new local Maven repository, checks their metadata and checksums, and builds/te
 the standalone consumer against those exact coordinates. Signing credentials are
 removed from child processes. No signing, tag, upload or publication is performed.
 Findings are the detector's observations, not inferred from a violated invariant;
-the report retains misses, including same-version divergence. This cross-check
+the report retains any misses it observes. This cross-check
 does not independently replay the detector, establish production detection rates,
 or attribute host-recorded prevention to the detector.
 

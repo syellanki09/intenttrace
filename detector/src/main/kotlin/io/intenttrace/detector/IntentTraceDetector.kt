@@ -30,7 +30,8 @@ class IntentTraceDetector(
     private val replay: ReplayGuard? = null,
     private val eventTime: EventTimeMonitor? = null,
     private val clock: Clock = Clock.systemUTC(),
-    private val contract: ContractCompatibilityCheck? = null
+    private val contract: ContractCompatibilityCheck? = null,
+    private val sources: SourceAgreementCheck? = null
 ) {
     private val counts = EnumMap<FailureClassId, AtomicLong>(FailureClassId::class.java).apply {
         FailureClassId.entries.forEach { put(it, AtomicLong()) }
@@ -39,7 +40,7 @@ class IntentTraceDetector(
     private val failedChecks = AtomicLong()
 
     init {
-        require(freshness != null || replay != null || eventTime != null || contract != null) {
+        require(freshness != null || replay != null || eventTime != null || contract != null || sources != null) {
             "Configure at least one check"
         }
     }
@@ -56,6 +57,12 @@ class IntentTraceDetector(
     /** Checks host-supplied producer/consumer declarations without consulting benchmark ground truth. */
     fun checkContract(read: ContractRead): List<Finding> {
         val check = checkNotNull(contract) { "Contract compatibility detection is not configured" }
+        return publish(guarded(emptyList()) { check.check(read, clock.instant()) })
+    }
+
+    /** Compares what several sources reported for one key at a decision; see [SourceAgreementCheck]. */
+    fun checkSources(read: SourceRead): List<Finding> {
+        val check = checkNotNull(sources) { "Source agreement detection is not configured" }
         return publish(guarded(emptyList()) { check.check(read, clock.instant()) })
     }
 

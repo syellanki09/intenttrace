@@ -83,6 +83,13 @@ version labels alone are not a verdict, and reference outcomes are never supplie
 to the check. The agreement runner appends the existing three contract fixtures
 to the original 16 observations while preserving harness detection nulls.
 
+`SourceAgreementCheck` receives every source the decision path consulted for a
+key, each as a version and a host-chosen value fingerprint, and reports
+`conflicting-values` when one version carries different fingerprints. Its
+`checkSources` entry point shares the same sinks and failure counters. It
+complements `FreshnessCheck`, which compares versions against an oracle but not
+values.
+
 ### `benchmarks/`
 `StaleContextScenario` runs fixed control and injected paths and returns provenance records. The application entry point captures runtime and source metadata, writes two JSONL records, and prints evaluation summaries. Run `./gradlew :benchmarks:run --no-daemon` from the checkout; see the README for output paths and arguments. Tagged reference bundles remain planned.
 
