@@ -23,17 +23,34 @@ Kotlin packages remain `io.intenttrace.*`; only the Maven group changes.
 2. Under **View Account > Generate User Token**, create a publishing token. It
    has a username part and a password part. Keep both; the portal shows them once.
 3. Create a signing key on your own computer and publish its public half so
-   Central can verify signatures:
+   Central can verify signatures. Replace `you@example.com` with the real
+   address you want shown on signatures; anyone who verifies an artifact sees
+   this name and address, and keys.openpgp.org refuses an identity that is not
+   a valid email address.
 
    ```bash
-   gpg --quick-generate-key "Srinivas Kalyan Yellanki <your-public-email>" ed25519 sign 2y
-   gpg --list-secret-keys --keyid-format long
-   gpg --keyserver keys.openpgp.org --send-keys KEY_ID
+   gpg --quick-generate-key "Srinivas Kalyan Yellanki <you@example.com>" ed25519 sign 2y
+   gpg --list-keys --keyid-format long
+   gpg --keyserver keyserver.ubuntu.com --send-keys KEY_ID
+   gpg --export you@example.com | curl -T - https://keys.openpgp.org
    gpg --armor --export-secret-keys KEY_ID > intenttrace-signing.asc
    ```
 
-   keys.openpgp.org emails a link to confirm the address on the key; confirm it
-   so the key is searchable. Store a revocation certificate somewhere safe.
+   Check that the `uid` line printed by `gpg --list-keys` shows your name and
+   real address before publishing. If it does not, add a correct identity and
+   revoke the wrong one, then send the key again:
+
+   ```bash
+   gpg --quick-add-uid KEY_ID "Srinivas Kalyan Yellanki <you@example.com>"
+   gpg --quick-revoke-uid KEY_ID "THE OLD UID EXACTLY AS LISTED"
+   ```
+
+   Central looks keys up on keyserver.ubuntu.com, keys.openpgp.org and
+   pgp.mit.edu, so one of them is enough. `gpg --send-keys` to keys.openpgp.org
+   publishes the key without its identity and never sends a confirmation
+   email. The `curl` upload above prints a verification link instead: open it
+   and request the email to make the key searchable by address there. Store a
+   revocation certificate somewhere safe.
 4. In the repository, open **Settings > Environments**, create an environment
    named `maven-central`, and optionally add yourself as a required reviewer so
    every release run waits for your approval. Add these environment secrets:
