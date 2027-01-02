@@ -11,6 +11,9 @@ import io.intenttrace.detector.EventTimeMonitor
 import io.intenttrace.detector.FreshnessCheck
 import io.intenttrace.detector.IntentTraceDetector
 import io.intenttrace.detector.ReplayGuard
+import io.intenttrace.detector.SourceAgreementCheck
+import io.intenttrace.detector.SourceRead
+import io.intenttrace.detector.SourceValue
 import io.intenttrace.detector.VersionStamp
 import io.intenttrace.evaluation.InvariantStatus
 import io.intenttrace.provenance.ConflictingValuesProvenanceRecord
@@ -143,9 +146,12 @@ fun detectorAgreementRecords(
         val used = provenance.observations.single { it.source == provenance.usedSource }
         val detector = IntentTraceDetector(listOf(sink),
             freshness = FreshnessCheck({ _, _ -> VersionStamp(primary.version, primary.committedAt) }),
-            clock = fixedClock)
+            clock = fixedClock, sources = SourceAgreementCheck())
         detector.checkDecision(ContextRead("${provenance.caseId}-decision", provenance.factKey, provenance.decidedAt,
             VersionStamp(used.version, used.committedAt)))
+        // The host fingerprints what each source returned; the harness's status and resolution stay hidden.
+        detector.checkSources(SourceRead("${provenance.caseId}-decision", provenance.factKey, provenance.decidedAt,
+            provenance.observations.map { SourceValue(it.source, it.version, "value:${it.value}") }))
         record("conflicting-values", provenance.caseId, provenance.status, sink.findings().map { it.failureClassId },
             prevented = provenance.resolution != null)
     }

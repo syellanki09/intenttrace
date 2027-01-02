@@ -50,10 +50,10 @@ The six classes are defined in the [failure taxonomy](docs/failure-taxonomy.md).
 | `missing-context` | Expected context absent; defaults used | [Missing context](docs/missing-context.md) | `FreshnessCheck` | Yes |
 | `delayed-events` | Context arrives after the decision that needed it | [Event-time ordering](docs/event-time-ordering.md) | `EventTimeMonitor` | Yes |
 | `duplicate-replay` | The same event is applied more than once | [Duplicate replay](docs/duplicate-replay.md) | `ReplayGuard` | Yes |
-| `conflicting-values` | Sources disagree and the conflict is resolved silently | [Conflicting values](docs/conflicting-values.md) | `ReplayGuard`, `FreshnessCheck` | Yes, version disagreements only |
+| `conflicting-values` | Sources disagree and the conflict is resolved silently | [Conflicting values](docs/conflicting-values.md) | `ReplayGuard`, `FreshnessCheck`, `SourceAgreementCheck` | Yes, for version disagreements and divergent values under one version |
 | `contract-incompatibility` | Producer and consumer disagree on shape or meaning | [Contract unit drift](docs/contract-compatibility.md) | `ContractCompatibilityCheck` for declared scalar fields and units | Yes |
 
-The agreement run covers 19 fixed synthetic cases, true negatives included, listed in the [detector guide](docs/detector.md). It records one known miss: two sources that disagree on a value under the same version, which a version comparison cannot see. Contract checks compare host-supplied field declarations, not arbitrary payload semantics. The [system benchmark](docs/system-benchmark.md) then runs the detector in a Kafka and Redis data path under a seeded synthetic workload with injected faults, and scores its findings against ground truth derived independently from the host's logs. Both are synthetic; neither measures production precision or recall.
+The agreement run covers 19 fixed synthetic cases, true negatives included, listed in the [detector guide](docs/detector.md). All 19 are scored as expected, including two sources that hold different values under the same version, which a version comparison alone cannot see. Contract checks compare host-supplied field declarations, not arbitrary payload semantics. The [system benchmark](docs/system-benchmark.md) then runs the detector in a Kafka and Redis data path under a seeded synthetic workload with injected faults, and scores its findings against ground truth derived independently from the host's logs. Both are synthetic; neither measures production precision or recall.
 
 ## Quick start
 

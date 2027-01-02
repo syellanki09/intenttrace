@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Runtime `SourceAgreementCheck` and `checkSources` integration report a
+  confirmed `conflicting-values` finding when sources the decision path
+  consulted hold different value fingerprints under the same version. Sources
+  at different versions stay with `FreshnessCheck`. Detector agreement now
+  drives the check on the conflicting-values fixtures, so `same-version-divergence`
+  moves from the one known false negative to a true positive; the 19 agreement
+  records keep schema 1 and their order, and the harness, detection nulls and
+  result schemas are unchanged.
+
 - Runtime `ContractCompatibilityCheck` and `checkContract` integration report
   declared contract identity, required scalar field, type and unit mismatches.
   Matching version labels cannot hide unit drift, and different labels alone do

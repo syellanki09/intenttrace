@@ -18,6 +18,7 @@ The core module depends only on the Kotlin standard library.
 | `FreshnessCheck` with `maxAge` | `checkDecision` | `stale-context` when no oracle verdict is available and the read is older than `maxAge` | Suspected |
 | `ReplayGuard` | `onDelivery` for every delivery, with a payload fingerprint | `duplicate-replay` for a repeated identity and payload; `conflicting-values` for a repeated identity with a different payload. Returns whether to apply | Confirmed |
 | `EventTimeMonitor` | `onArrival`, `onApplied`, and decisions through `checkDecision` | `stale-context` when an older event replaced newer state; `delayed-events` when an event that occurred before a recorded decision arrived after it | Confirmed |
+| `SourceAgreementCheck` | `checkSources` with each consulted source's version and a value fingerprint | `conflicting-values` when two or more sources hold different values under the same version | Confirmed, assuming versions identify one value and fingerprints are accurate |
 | `ContractCompatibilityCheck` | `checkContract` with producer and consumer declarations | `contract-incompatibility` for different contract identities, missing required fields, scalar type or unit disagreements | Confirmed, assuming accurate declarations |
 
 The contract check does not parse payloads or decide compatibility from version labels.
@@ -30,11 +31,18 @@ val detector = IntentTraceDetector(
     freshness = FreshnessCheck(oracle = { key, at -> primary.latestVersion(key, at) }),
     replay = ReplayGuard(retention = Duration.ofHours(1)),
     eventTime = EventTimeMonitor(),
-    contract = ContractCompatibilityCheck()
+    contract = ContractCompatibilityCheck(),
+    sources = SourceAgreementCheck()
 )
 
 // In the decision path, after reading context from a cache or replica:
 detector.checkDecision(ContextRead(requestId, userId, now, VersionStamp(read.version, read.committedAt)))
+
+// When the decision path consulted more than one source for the same key:
+detector.checkSources(SourceRead(requestId, userId, now, listOf(
+    SourceValue("primary", primaryRead.version, primaryRead.valueSha256),
+    SourceValue("cache", cacheRead.version, cacheRead.valueSha256)
+)))
 
 // In the event consumer:
 val delivery = detector.onDelivery(userId, event.id, event.payloadSha256)
@@ -130,7 +138,7 @@ only what a host would see, and writes one record per case to
 | conflicting-values | control | SATISFIED | none | true negative |
 | conflicting-values | last-arrival-wins | VIOLATED | conflicting-values | true positive |
 | conflicting-values | recorded-resolution | SATISFIED | none | true negative |
-| conflicting-values | same-version-divergence | VIOLATED | none | false negative |
+| conflicting-values | same-version-divergence | VIOLATED | conflicting-values | true positive |
 | contract-unit-drift | compatible-upgrade | SATISFIED | none | true negative |
 | contract-unit-drift | unit-drift | VIOLATED | contract-incompatibility | true positive |
 | contract-unit-drift | same-version-drift | VIOLATED | contract-incompatibility | true positive |
@@ -147,8 +155,10 @@ that it fell back to a default, but the detector cannot see that record, so it
 reports the missing read; the run labels this `detected-and-prevented`, as it
 does for the idempotent replay. In `same-version-divergence` the cache holds a
 different value under the primary's own version. `FreshnessCheck` compares
-versions, not values, so it reports nothing, and the run keeps that as a false
-negative. See [missing context](missing-context.md) and
+versions, not values, so it reports nothing; `SourceAgreementCheck` receives both
+sources' versions and value fingerprints and reports the conflict. Earlier
+revisions of this run, before the source check existed, recorded this case as a
+false negative. See [missing context](missing-context.md) and
 [conflicting values](conflicting-values.md).
 
 The [system benchmark](system-benchmark.md) measures cost and detection in a
@@ -182,9 +192,14 @@ unchanged, and agreement is reported separately.
   report a late arrival that its first delivery did not have.
 - Timestamps that fall after the decision, from the read or the oracle, are
   reported as suspected `conflicting-values` findings rather than thrown.
-- `FreshnessCheck` compares versions only. Two sources that report different
-  values under the same version are not detected; `ReplayGuard` catches a
-  different payload only when it arrives under a repeated event identity.
+- `FreshnessCheck` compares versions only. Different values under one version
+  are reported only when the host also calls `checkSources` with every source it
+  consulted; `ReplayGuard` catches a different payload only when it arrives
+  under a repeated event identity.
+- `SourceAgreementCheck` compares host-supplied fingerprints, not values. It
+  cannot say which source is right, does not compare sources at different
+  versions, and misses a conflict that equal fingerprints hide or that involves a
+  source the host did not report.
 - State is in memory and per process. Durable or distributed tracking is not
   implemented.
 - A sink or check that throws, such as an oracle whose database is down, is
